@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyFlix — Le Monde Rose Bonbon de mes Vidéos</title>
+    
+    <!-- Balises Open Graph / Partage WhatsApp & Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://myflix.local/">
+    <meta property="og:title" content="MyFlix — Le Monde Rose Bonbon de mes Vidéos">
+    <meta property="og:description" content="Découvrez MyFlix, votre hub de streaming vidéo personnel dans un univers rose bonbon Charlotte aux Fraises ! 100% local, privé et sécurisé.">
+    <meta property="og:image" content="myflix_logo.png">
+    
+    <!-- Balises Twitter Card -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:title" content="MyFlix — Le Monde Rose Bonbon de mes Vidéos">
+    <meta property="twitter:description" content="Découvrez MyFlix, votre hub de streaming vidéo personnel dans un univers rose bonbon Charlotte aux Fraises ! 100% local, privé et sécurisé.">
+    <meta property="twitter:image" content="myflix_logo.png">
+
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+    <!-- Header Section -->
+    <header>
+        <a href="#" class="logo" id="header-logo">
+            <img src="myflix_logo.png" alt="MyFlix" style="height: 44px; border-radius: 10px; box-shadow: 0 4px 8px rgba(255,105,180,0.2);"> MyFlix
+        </a>
+        <div class="header-actions">
+            <!-- Sources button -->
+            <button id="sources-toggle-btn" class="btn btn-secondary" title="Sources de streaming">
+                🧭 Sources
+            </button>
+            <!-- Search bar -->
+            <div class="search-container">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="search-bar" class="search-input" placeholder="Rechercher une vidéo...">
+            </div>
+            <!-- Add Video button -->
+            <button id="add-video-btn" class="btn">
+                <span>➕</span> Ajouter une vidéo
+            </button>
+            <!-- Export/Import buttons -->
+            <button id="export-btn" class="btn btn-secondary" title="Exporter le catalogue au format JSON">
+                📥
+            </button>
+            <button id="import-btn" class="btn btn-secondary" title="Importer un catalogue JSON">
+                📤
+            </button>
+            <input type="file" id="import-file-input" style="display: none;" accept=".json">
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Sorting and Filtering Bar -->
+        <div class="filter-sort-bar">
+            <span class="bar-label">🌸 Organiser par :</span>
+            <div class="sort-buttons">
+                <button id="sort-recent" class="sort-btn active" data-sort="recent">📅 Récents</button>
+                <button id="sort-alpha" class="sort-btn" data-sort="alpha">🔤 Alphabétique</button>
+                <button id="sort-rating" class="sort-btn" data-sort="rating">🍓 Note</button>
+            </div>
+        </div>
+
+        <!-- Watch History Container -->
+        <section id="history-container" class="history-container" style="display: none;">
+            <h2 class="category-title history-title">🕒 Continuer la lecture</h2>
+            <div class="video-grid history-grid" id="history-content"></div>
+        </section>
+
+        <!-- Hero Banner (Dynamic featured video) -->
+        <section id="hero-banner" class="hero-banner" style="display: none;">
+            <div id="hero-bg" class="hero-bg"></div>
+            <div class="hero-overlay">
+                <div class="hero-content">
+                    <span class="hero-tag">À la une 🍿</span>
+                    <h1 id="hero-title" class="hero-title">Chargement...</h1>
+                    <p id="hero-desc" class="hero-desc">Chargement de la description...</p>
+                    <div class="hero-actions">
+                        <button id="hero-play-btn" class="btn">
+                            <span>▶️</span> Regarder
+                        </button>
+                        <button id="hero-edit-btn" class="btn btn-secondary">
+                            <span>✏️</span> Modifier
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Categories & Video Rows -->
+        <section id="categories-container" class="categories-container">
+            <!-- Dynamically populated categories go here -->
+            <div id="categories-content"></div>
+            
+            <!-- Empty state placeholder -->
+            <div id="empty-state" class="empty-state" style="display: none;">
+                <div class="empty-icon">🌸</div>
+                <p class="empty-text">Votre catalogue MyFlix est vide !</p>
+                <button id="empty-add-btn" class="btn" style="margin: 0 auto;">
+                    ➕ Ajouter ma première vidéo
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer Section -->
+    <footer>
+        <p>Réalisé avec amour par 🌸 <strong>NOVA SQUAD</strong> pour MyFlix.</p>
+        <p style="margin-top: 0.5rem; font-size: 0.8rem;">Stockage 100% local — Aucune donnée collectée.</p>
+    </footer>
+
+    <!-- Video Player Modal -->
+    <div id="player-modal" class="modal">
+        <div class="modal-content player-modal-content">
+            <button id="player-modal-close" class="modal-close" aria-label="Fermer">✕</button>
+            <div class="video-container">
+                <!-- Dynamically populated iframe or video tag -->
+                <div id="video-wrapper"></div>
+            </div>
+            <div class="player-info">
+                <h2 id="player-title" class="player-title">Titre de la vidéo</h2>
+                <p id="player-desc" class="player-desc">Description de la vidéo</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add/Edit Video Modal Form -->
+    <div id="form-modal" class="modal">
+        <div class="modal-content form-modal-content">
+            <button id="form-modal-close" class="modal-close" aria-label="Fermer">✕</button>
+            <h2 id="form-modal-title" class="modal-title">🌸 Ajouter une vidéo</h2>
+            <form id="video-form" novalidate>
+                <input type="hidden" id="video-id">
+                
+                <div class="form-group">
+                    <label for="form-title" class="form-label">Titre de la vidéo *</label>
+                    <input type="text" id="form-title" class="form-control" placeholder="Ex: Sintel Trailer" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-category" class="form-label">Catégorie *</label>
+                    <select id="form-category" class="form-control" required>
+                        <option value="">-- Sélectionner une catégorie --</option>
+                        <option value="Dessins Animés">🌸 Dessins Animés</option>
+                        <option value="Films & Court-métrages">🎬 Films & Court-métrages</option>
+                        <option value="Tutoriels & Démo">📚 Tutoriels & Démo</option>
+                        <option value="Mes Favoris">❤️ Mes Favoris</option>
+                        <option value="__NEW__">➕ Créer une nouvelle catégorie...</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="new-category-group" style="display: none;">
+                    <label for="form-new-category" class="form-label">Nom de la nouvelle catégorie *</label>
+                    <input type="text" id="form-new-category" class="form-control" placeholder="Ex: Mes Animés Cultes">
+                </div>
+
+                <div class="form-group">
+                    <label for="form-rating" class="form-label">Note (Fraise-score) *</label>
+                    <select id="form-rating" class="form-control" required>
+                        <option value="5">🍓🍓🍓🍓🍓 (Excellent)</option>
+                        <option value="4">🍓🍓🍓🍓 (Très bien)</option>
+                        <option value="3">🍓🍓🍓 (Bien)</option>
+                        <option value="2">🍓🍓 (Moyen)</option>
+                        <option value="1">🍓 (À éviter)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-video-url" class="form-label">URL de la vidéo *</label>
+                    <input type="url" id="form-video-url" class="form-control" placeholder="https://lien-direct.mp4 ou lien youtube" required>
+                    <small style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 0.2rem;">
+                        Prend en charge les URLs directes .mp4 et les liens YouTube.
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-thumbnail-url" class="form-label">URL de la miniature (Image) *</label>
+                    <input type="url" id="form-thumbnail-url" class="form-control" placeholder="https://lien-image.jpg" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="form-desc" class="form-label">Description (facultative)</label>
+                    <textarea id="form-desc" class="form-control" placeholder="Une brève description de cette vidéo..."></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" id="form-cancel-btn" class="btn btn-secondary">Annuler</button>
+                    <button type="submit" id="form-submit-btn" class="btn">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast">
+        <span id="toast-icon" class="toast-icon">✨</span>
+        <span id="toast-message">Action effectuée avec succès !</span>
+    </div>
+
+    <!-- Sources Sidebar -->
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+    <div id="sources-sidebar" class="sources-sidebar">
+        <button id="sources-sidebar-close" class="sidebar-close" aria-label="Fermer">✕</button>
+        <h2 class="sidebar-title">🧭 Mes Sources</h2>
+        <p class="sidebar-info">Parcourez vos sites favoris pour y chercher des films ou des animes, puis glissez-déposez le lien ici pour l'ajouter automatiquement !</p>
+        
+        <div class="sources-list">
+            <a href="https://voir-anime.to/" target="_blank" class="source-item" id="source-voiranime">
+                <span class="source-icon">🌸</span>
+                <div class="source-details">
+                    <span class="source-name">Voir-Anime</span>
+                    <span class="source-desc">Animes en streaming VF/VOSTFR</span>
+                </div>
+                <span class="source-arrow">➔</span>
+            </a>
+            <a href="https://fs16.lol/films/" target="_blank" class="source-item" id="source-fs16">
+                <span class="source-icon">🎬</span>
+                <div class="source-details">
+                    <span class="source-name">FS16 Films</span>
+                    <span class="source-desc">Films & Séries en streaming libre</span>
+                </div>
+                <span class="source-arrow">➔</span>
+            </a>
+        </div>
+
+        <!-- Magic Drop Zone -->
+        <div class="drop-zone-container">
+            <h3 class="drop-zone-title">✨ Zone de Dépôt Magique</h3>
+            <div id="magic-drop-zone" class="magic-drop-zone">
+                <div class="drop-icon">🌸</div>
+                <p class="drop-text">Glissez-déposez le lien d'une vidéo ici</p>
+                <span class="drop-subtext">(Marche depuis le site ou votre barre d'adresse)</span>
+            </div>
+            
+            <div style="margin-top: 1.2rem; text-align: center; font-size: 0.85rem; color: var(--text-muted);">
+                Ou collez directement le lien ici :
+            </div>
+            <input type="url" id="quick-paste-input" class="form-control" style="margin-top: 0.5rem; text-align: center; border-style: dashed;" placeholder="https://...">
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
