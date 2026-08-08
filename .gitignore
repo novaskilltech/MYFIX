@@ -10,3 +10,4 @@ node_modules/
 # App Configuration / Credentials
 config.js
 
+.vercel
