@@ -4,3 +4,9 @@ Thumbs.db
 *.local
 node_modules/
 .vercel/
+
+.vercel
+
+# App Configuration / Credentials
+config.js
+

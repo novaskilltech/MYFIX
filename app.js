@@ -35,10 +35,12 @@ const DEFAULT_VIDEOS = [
 ];
 
 // Variables d'état global
+let supabase = null;
 let videos = [];
 let currentSort = 'recent'; // 'recent', 'alpha', 'rating'
 let userCategories = [];
 let watchHistory = [];
+
 
 // DOM Elements
 const searchBar = document.getElementById('search-bar');
@@ -100,45 +102,40 @@ const historyContent = document.getElementById('history-content');
 const formRating = document.getElementById('form-rating');
 const newCategoryGroup = document.getElementById('new-category-group');
 const formNewCategory = document.getElementById('form-new-category');
+const clearHistoryBtn = document.getElementById('clear-history-btn');
+
 
 // -- INITIALISATION --
-window.addEventListener('DOMContentLoaded', () => {
-    initDatabase();
+window.addEventListener('DOMContentLoaded', async () => {
     setupEventListeners();
+    await initDatabase();
     renderApp();
 });
 
-// Charger la BDD locale ou mettre celle de démo
-function initDatabase() {
-    const localData = localStorage.getItem('myflix_videos');
-    if (localData) {
+
+// Charger la BDD (Supabase si configuré, sinon repli localStorage)
+async function initDatabase() {
+    // Vérification de la configuration Supabase
+    const isSupabaseConfigured = typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL && 
+                                 typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY;
+
+    if (isSupabaseConfigured && typeof window.supabase !== 'undefined') {
         try {
-            videos = JSON.parse(localData);
-            // S'assurer que toutes les vidéos ont une note par défaut si absente
-            videos.forEach(v => {
-                if (typeof v.rating === 'undefined') v.rating = 5;
-            });
+            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            console.log("Supabase configuré avec succès.");
         } catch (e) {
-            console.error("Erreur lors de la lecture de la base locale, réinitialisation...");
-            videos = [...DEFAULT_VIDEOS];
-            saveToStorage();
+            console.error("Erreur d'initialisation du client Supabase :", e);
         }
+    }
+
+    if (supabase) {
+        await fetchFromSupabase();
     } else {
-        videos = [...DEFAULT_VIDEOS];
-        saveToStorage();
+        console.warn("Mode dégradé : Supabase non configuré. Utilisation du stockage local.");
+        fetchFromLocalStorage();
     }
 
-    // Charger les catégories personnalisées
-    const localCats = localStorage.getItem('myflix_categories');
-    if (localCats) {
-        try {
-            userCategories = JSON.parse(localCats);
-        } catch (e) {
-            userCategories = [];
-        }
-    }
-
-    // Charger l'historique
+    // Charger l'historique de lecture (toujours en local car spécifique au navigateur)
     const localHistory = localStorage.getItem('myflix_history');
     if (localHistory) {
         try {
@@ -149,9 +146,125 @@ function initDatabase() {
     }
 }
 
-function saveToStorage() {
-    localStorage.setItem('myflix_videos', JSON.stringify(videos));
+// Lecture depuis Supabase
+async function fetchFromSupabase() {
+    try {
+        // 1. Lire les catégories
+        const { data: dbCategories, error: catError } = await supabase
+            .from('categories')
+            .select('*');
+
+        if (catError) throw catError;
+
+        // 2. Lire les vidéos
+        const { data: dbVideos, error: vidError } = await supabase
+            .from('videos')
+            .select('*, categories(name)');
+
+        if (vidError) throw vidError;
+
+        // Formater les données
+        userCategories = dbCategories.map(c => c.name);
+        videos = dbVideos.map(v => ({
+            id: v.id,
+            title: v.title,
+            description: v.description,
+            videoUrl: v.video_url,
+            thumbnailUrl: v.thumbnail_url,
+            rating: v.rating,
+            addedAt: v.added_at,
+            category: v.categories ? v.categories.name : "Mes Favoris"
+        }));
+
+        // S'il n'y a aucune donnée en base, insérer le jeu de démo
+        if (videos.length === 0 && dbCategories.length === 0) {
+            await insertDemoDataToSupabase();
+        }
+    } catch (err) {
+        console.error("Erreur lors de la récupération Supabase, repli local :", err);
+        fetchFromLocalStorage();
+    }
 }
+
+// Insertion des données de démo dans Supabase
+async function insertDemoDataToSupabase() {
+    try {
+        showToast("Initialisation des données de démonstration...", "🌸");
+        
+        // 1. Déterminer les catégories de démo
+        const demoCats = [...new Set(DEFAULT_VIDEOS.map(v => v.category))];
+        const catsToInsert = demoCats.map(name => ({ name }));
+
+        const { data: insertedCats, error: catErr } = await supabase
+            .from('categories')
+            .insert(catsToInsert)
+            .select();
+
+        if (catErr) throw catErr;
+
+        // 2. Associer les vidéos aux IDs de catégories créés
+        const vidsToInsert = DEFAULT_VIDEOS.map(video => {
+            const catRow = insertedCats.find(c => c.name === video.category);
+            return {
+                title: video.title,
+                description: video.description,
+                video_url: video.videoUrl,
+                thumbnail_url: video.thumbnailUrl,
+                rating: video.rating,
+                added_at: video.addedAt,
+                category_id: catRow ? catRow.id : null
+            };
+        });
+
+        const { error: vidErr } = await supabase
+            .from('videos')
+            .insert(vidsToInsert);
+
+        if (vidErr) throw vidErr;
+
+        // Recharger proprement
+        await fetchFromSupabase();
+    } catch (e) {
+        console.error("Impossible d'insérer les données de démo dans Supabase :", e);
+    }
+}
+
+// Lecture classique depuis le local storage
+function fetchFromLocalStorage() {
+    const localData = localStorage.getItem('myflix_videos');
+    if (localData) {
+        try {
+            videos = JSON.parse(localData);
+            videos.forEach(v => {
+                if (typeof v.rating === 'undefined') v.rating = 5;
+            });
+        } catch (e) {
+            videos = [...DEFAULT_VIDEOS];
+            saveToStorage();
+        }
+    } else {
+        videos = [...DEFAULT_VIDEOS];
+        saveToStorage();
+    }
+
+    const localCats = localStorage.getItem('myflix_categories');
+    if (localCats) {
+        try {
+            userCategories = JSON.parse(localCats);
+        } catch (e) {
+            userCategories = [];
+        }
+    }
+}
+
+function saveToStorage() {
+    // Si supabase n'est pas utilisé, on sauvegarde localement
+    if (!supabase) {
+        localStorage.setItem('myflix_videos', JSON.stringify(videos));
+        localStorage.setItem('myflix_categories', JSON.stringify(userCategories));
+    }
+}
+
 
 // -- LISTENERS D'ÉVÉNEMENTS --
 function setupEventListeners() {
@@ -225,7 +338,20 @@ function setupEventListeners() {
             handleQuickPaste();
         }
     });
+
+    // Bouton de nettoyage de l'historique
+    if (clearHistoryBtn) {
+        clearHistoryBtn.addEventListener('click', () => {
+            if (confirm("Voulez-vous vraiment vider votre historique de lecture ?")) {
+                watchHistory = [];
+                localStorage.removeItem('myflix_history');
+                showToast("Historique de lecture vidé.", "🗑️");
+                renderApp(searchBar.value.trim());
+            }
+        });
+    }
 }
+
 
 // -- FONCTIONS D'AFFICHAGE & RENDU --
 function renderApp(searchQuery = '') {
@@ -291,7 +417,8 @@ function setupHero(video) {
     
     heroBanner.style.display = 'block';
     // Utilise la miniature pour le background de la bannière
-    heroBg.style.backgroundImage = `url('${video.thumbnailUrl}')`;
+    const cleanThumbUrl = sanitizeUrl(video.thumbnailUrl);
+    heroBg.style.backgroundImage = cleanThumbUrl ? `url('${cleanThumbUrl}')` : 'none';
     heroTitle.textContent = video.title;
     heroDesc.textContent = video.description || "Aucune description fournie pour cette vidéo.";
     
@@ -539,7 +666,7 @@ function closeFormModal() {
     formModal.classList.remove('active');
 }
 
-function handleFormSubmit(e) {
+async function handleFormSubmit(e) {
     e.preventDefault();
 
     // Validation basique des champs requis
@@ -556,10 +683,12 @@ function handleFormSubmit(e) {
             return;
         }
         finalCategory = newCatName;
-        // Enregistrer la nouvelle catégorie si elle n'existe pas déjà
+        // Enregistrer la nouvelle catégorie
         if (!userCategories.includes(newCatName)) {
             userCategories.push(newCatName);
-            localStorage.setItem('myflix_categories', JSON.stringify(userCategories));
+            if (!supabase) {
+                localStorage.setItem('myflix_categories', JSON.stringify(userCategories));
+            }
         }
     }
 
@@ -567,52 +696,147 @@ function handleFormSubmit(e) {
     const ratingValue = parseInt(formRating.value, 10) || 5;
 
     const videoData = {
-        id: id || 'v-' + Date.now().toString(),
         title: formTitle.value.trim(),
-        category: finalCategory,
         videoUrl: formVideoUrl.value.trim(),
         thumbnailUrl: formThumbnailUrl.value.trim(),
         description: formDesc.value.trim(),
-        rating: ratingValue,
-        addedAt: new Date().toISOString()
+        rating: ratingValue
     };
 
-    if (id) {
-        // Modification
-        const index = videos.findIndex(v => v.id === id);
-        if (index !== -1) {
-            // Mettre à jour en préservant l'ancien addedAt
-            videoData.addedAt = videos[index].addedAt;
-            videos[index] = videoData;
-            showToast("Vidéo modifiée avec succès !", "✨");
+    if (supabase) {
+        try {
+            showToast("Synchronisation avec Supabase...", "🌸");
+
+            // 1. S'assurer que la catégorie existe en base de données et obtenir son ID
+            let categoryId = null;
+            const { data: catData, error: catError } = await supabase
+                .from('categories')
+                .select('id')
+                .eq('name', finalCategory)
+                .maybeSingle();
+
+            if (catError) throw catError;
+
+            if (catData) {
+                categoryId = catData.id;
+            } else {
+                // Créer la catégorie dans Supabase
+                const { data: newCat, error: insertCatError } = await supabase
+                    .from('categories')
+                    .insert({ name: finalCategory })
+                    .select('id')
+                    .single();
+
+                if (insertCatError) throw insertCatError;
+                categoryId = newCat.id;
+            }
+
+            // 2. Insérer ou Mettre à jour la vidéo
+            if (id) {
+                // Modification dans Supabase
+                const { error: vidError } = await supabase
+                    .from('videos')
+                    .update({
+                        title: videoData.title,
+                        description: videoData.description,
+                        video_url: videoData.videoUrl,
+                        thumbnail_url: videoData.thumbnailUrl,
+                        rating: videoData.rating,
+                        category_id: categoryId
+                    })
+                    .eq('id', id);
+
+                if (vidError) throw vidError;
+                showToast("Vidéo modifiée avec succès !", "✨");
+            } else {
+                // Ajout dans Supabase
+                const { error: vidError } = await supabase
+                    .from('videos')
+                    .insert({
+                        title: videoData.title,
+                        description: videoData.description,
+                        video_url: videoData.videoUrl,
+                        thumbnail_url: videoData.thumbnailUrl,
+                        rating: videoData.rating,
+                        category_id: categoryId
+                    });
+
+                if (vidError) throw vidError;
+                showToast("Nouvelle vidéo ajoutée au catalogue !", "🌸");
+            }
+
+            // Rafraîchir les données locales depuis Supabase
+            await fetchFromSupabase();
+
+        } catch (err) {
+            console.error("Erreur de sauvegarde Supabase :", err);
+            showToast("Erreur de synchronisation.", "⚠️");
+            return;
         }
     } else {
-        // Ajout
-        videos.unshift(videoData);
-        showToast("Nouvelle vidéo ajoutée au catalogue !", "🌸");
+        // Logique de repli sur LocalStorage
+        const localVideoData = {
+            id: id || 'v-' + Date.now().toString(),
+            ...videoData,
+            category: finalCategory,
+            addedAt: id ? (videos.find(v => v.id === id)?.addedAt || new Date().toISOString()) : new Date().toISOString()
+        };
+
+        if (id) {
+            const index = videos.findIndex(v => v.id === id);
+            if (index !== -1) {
+                videos[index] = localVideoData;
+                showToast("Vidéo modifiée avec succès !", "✨");
+            }
+        } else {
+            videos.unshift(localVideoData);
+            showToast("Nouvelle vidéo ajoutée au catalogue !", "🌸");
+        }
+        saveToStorage();
     }
 
-    saveToStorage();
     closeFormModal();
     renderApp(searchBar.value.trim());
 }
 
 // Suppression d'une vidéo
-function deleteVideo(id) {
+async function deleteVideo(id) {
     const videoToDelete = videos.find(v => v.id === id);
     if (!videoToDelete) return;
 
     if (confirm(`Voulez-vous vraiment supprimer "${videoToDelete.title}" du catalogue MyFlix ?`)) {
-        videos = videos.filter(v => v.id !== id);
+        if (supabase) {
+            try {
+                showToast("Suppression dans Supabase...", "🗑️");
+                const { error } = await supabase
+                    .from('videos')
+                    .delete()
+                    .eq('id', id);
+
+                if (error) throw error;
+
+                // Rafraîchir les données locales depuis Supabase
+                await fetchFromSupabase();
+                showToast("Vidéo supprimée.", "🗑️");
+            } catch (err) {
+                console.error("Erreur de suppression Supabase :", err);
+                showToast("Erreur lors de la suppression.", "⚠️");
+                return;
+            }
+        } else {
+            // LocalStorage fallback
+            videos = videos.filter(v => v.id !== id);
+            saveToStorage();
+            showToast("Vidéo supprimée.", "🗑️");
+        }
+
         // Nettoyer aussi de l'historique
         watchHistory = watchHistory.filter(histId => histId !== id);
         localStorage.setItem('myflix_history', JSON.stringify(watchHistory));
-        
-        saveToStorage();
-        showToast("Vidéo supprimée.", "🗑️");
         renderApp(searchBar.value.trim());
     }
 }
+
 
 // -- SÉCURITÉ & CLEANING UTILS --
 function sanitizeUrl(urlString) {

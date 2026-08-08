@@ -1,0 +1,6 @@
+// Configuration Supabase pour MyFlix
+// IMPORTANT : Renommez ce fichier en "config.js" et remplacez les valeurs ci-dessous par celles de votre projet Supabase.
+// Ce fichier est exclu de Git par le fichier .gitignore pour protéger vos identifiants.
+
+const SUPABASE_URL = "https://votre-id-projet.supabase.co";
+const SUPABASE_ANON_KEY = "votre-cle-anon-publique-ici";

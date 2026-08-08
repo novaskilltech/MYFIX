@@ -968,9 +968,16 @@ footer a:hover {
     border-bottom: 2px dashed var(--border-color);
 }
 
+.history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
 .history-title {
     font-size: 1.4rem !important;
-    margin-bottom: 1rem !important;
+    margin-bottom: 0 !important;
 }
 
 .history-title::before {
@@ -980,6 +987,25 @@ footer a:hover {
 .history-grid {
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)) !important;
     gap: 1.5rem !important;
+}
+
+.btn-clear {
+    background: rgba(74, 14, 23, 0.05);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    padding: 0.3rem 0.8rem;
+    border-radius: 12px;
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-clear:hover {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
 }
 
 /* 3. Notation (Fraise-score 🍓) */

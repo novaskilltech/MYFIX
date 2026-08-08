@@ -66,7 +66,10 @@
 
         <!-- Watch History Container -->
         <section id="history-container" class="history-container" style="display: none;">
-            <h2 class="category-title history-title">🕒 Continuer la lecture</h2>
+            <div class="history-header">
+                <h2 class="category-title history-title">🕒 Continuer la lecture</h2>
+                <button id="clear-history-btn" class="btn-clear" title="Effacer l'historique de lecture">🗑️ Vider</button>
+            </div>
             <div class="video-grid history-grid" id="history-content"></div>
         </section>
 
@@ -241,6 +244,17 @@
             <input type="url" id="quick-paste-input" class="form-control" style="margin-top: 0.5rem; text-align: center; border-style: dashed;" placeholder="https://...">
         </div>
     </div>
+
+    <!-- Supabase Client SDK CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Config file containing credentials (ignored by git) -->
+    <script>
+        // Fallback transparent si config.js est manquant
+        window.SUPABASE_URL = "";
+        window.SUPABASE_ANON_KEY = "";
+    </script>
+    <script src="config.js" onerror="console.warn('config.js introuvable. Veuillez copier config.js.example vers config.js et renseigner vos clés Supabase.')"></script>
 
     <script src="app.js"></script>
 </body>
