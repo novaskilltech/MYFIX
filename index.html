@@ -248,13 +248,17 @@
     <!-- Supabase Client SDK CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     
-    <!-- Config file containing credentials (ignored by git) -->
     <script>
-        // Fallback transparent si config.js est manquant
-        window.SUPABASE_URL = "";
-        window.SUPABASE_ANON_KEY = "";
+        // Configuration globale Supabase pour le client
+        window.SUPABASE_URL = "%%SUPABASE_URL%%"; 
+        window.SUPABASE_ANON_KEY = "%%SUPABASE_ANON_KEY%%";
+
+        // Nettoyer les placeholders si non injectés par le build
+        if (window.SUPABASE_URL.startsWith("%%")) window.SUPABASE_URL = "";
+        if (window.SUPABASE_ANON_KEY.startsWith("%%")) window.SUPABASE_ANON_KEY = "";
     </script>
-    <script src="config.js" onerror="console.warn('config.js introuvable. Veuillez copier config.js.example vers config.js et renseigner vos clés Supabase.')"></script>
+    <!-- Chargement local de config.js s'il existe (pour le dev local) -->
+    <script src="config.js" onerror="console.log('Utilisation des variables de compilation injectées.')"></script>
 
     <script src="app.js"></script>
 </body>

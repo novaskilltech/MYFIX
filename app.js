@@ -115,13 +115,15 @@ window.addEventListener('DOMContentLoaded', async () => {
 
 // Charger la BDD (Supabase si configuré, sinon repli localStorage)
 async function initDatabase() {
-    // Vérification de la configuration Supabase
-    const isSupabaseConfigured = typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL && 
-                                 typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY;
+    // Résoudre l'URL et la clé depuis l'objet window (rempli via variables système ou config.js)
+    const targetUrl = (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '') || window.SUPABASE_URL;
+    const targetKey = (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '') || window.SUPABASE_ANON_KEY;
+
+    const isSupabaseConfigured = !!(targetUrl && targetKey);
 
     if (isSupabaseConfigured && typeof window.supabase !== 'undefined') {
         try {
-            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            supabase = window.supabase.createClient(targetUrl, targetKey);
             console.log("Supabase configuré avec succès.");
         } catch (e) {
             console.error("Erreur d'initialisation du client Supabase :", e);
@@ -903,26 +905,81 @@ function exportDatabase() {
     showToast("Catalogue exporté avec succès !", "📥");
 }
 
-function importDatabase(e) {
+async function importDatabase(e) {
     const file = e.target.files[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
         try {
             const importedData = JSON.parse(event.target.result);
             if (Array.isArray(importedData)) {
                 // Validation sommaire des structures importées
                 const validData = importedData.filter(v => v.title && v.videoUrl && v.thumbnailUrl);
                 if (validData.length > 0) {
-                    if (confirm(`Importer ${validData.length} vidéos et écraser votre catalogue actuel ?`)) {
-                        // S'assurer qu'elles ont une note
+                    if (confirm(`Importer ${validData.length} vidéos et remplacer votre catalogue actuel ?`)) {
+                        // S'assurer qu'elles ont une note et format correct
                         validData.forEach(v => {
                             if (typeof v.rating === 'undefined') v.rating = 5;
+                            if (!v.category) v.category = "Mes Favoris";
                         });
-                        videos = validData;
-                        saveToStorage();
-                        showToast(`${validData.length} vidéos importées !`, "📤");
+
+                        if (supabase) {
+                            try {
+                                showToast("Synchronisation de l'import Supabase...", "🌸");
+
+                                // 1. Vider le catalogue actuel sur Supabase (cascade vide les vidéos)
+                                const { error: deleteCatsError } = await supabase
+                                    .from('categories')
+                                    .delete()
+                                    .neq('name', ''); // Supprime tout
+
+                                if (deleteCatsError) throw deleteCatsError;
+
+                                // 2. Extraire et insérer les catégories uniques importées
+                                const importedCats = [...new Set(validData.map(v => v.category))];
+                                const { data: dbCats, error: insertCatsError } = await supabase
+                                    .from('categories')
+                                    .insert(importedCats.map(name => ({ name })))
+                                    .select();
+
+                                if (insertCatsError) throw insertCatsError;
+
+                                // 3. Insérer les vidéos associées aux nouvelles catégories
+                                const vidsToInsert = validData.map(v => {
+                                    const catRow = dbCats.find(c => c.name === v.category);
+                                    return {
+                                        title: v.title,
+                                        description: v.description || "",
+                                        video_url: v.videoUrl,
+                                        thumbnail_url: v.thumbnailUrl,
+                                        rating: parseInt(v.rating, 10) || 5,
+                                        category_id: catRow ? catRow.id : null
+                                    };
+                                });
+
+                                const { error: insertVidsError } = await supabase
+                                    .from('videos')
+                                    .insert(vidsToInsert);
+
+                                if (insertVidsError) throw insertVidsError;
+
+                                // Recharger depuis Supabase
+                                await fetchFromSupabase();
+                                showToast(`${validData.length} vidéos importées dans Supabase !`, "📤");
+
+                            } catch (supabaseErr) {
+                                console.error("Erreur d'import Supabase :", supabaseErr);
+                                showToast("Erreur de synchronisation de l'import.", "⚠️");
+                                return;
+                            }
+                        } else {
+                            // Mode dégradé LocalStorage
+                            videos = validData;
+                            saveToStorage();
+                            showToast(`${validData.length} vidéos importées localement !`, "📤");
+                        }
+                        
                         renderApp();
                     }
                 } else {
