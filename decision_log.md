@@ -138,4 +138,60 @@ Ce document répertorie l'ensemble des décisions d'architecture, de design et d
 * **Description** : Ajout des tags Open Graph (WhatsApp/Facebook) et Twitter Cards avec pointage de la miniature (`og:image`) vers le fichier logo `myflix_logo.png`.
 * **Justification** : Permet la génération automatique d'une carte de prévisualisation (rich card) avec miniature lors du partage du lien sur WhatsApp.
 
+### DEC-019 : Sécurisation de la bannière Hero
+* **Date** : 2026-08-07
+* **Décideur** : NOVA-SEC / NOVA-LEAD
+* **Statut** : Validée
+* **Description** : Utilisation systématique de la fonction de nettoyage d'URL (`sanitizeUrl`) sur l'adresse de miniature de la vidéo à la Une.
+* **Justification** : Évite d'injecter des données non filtrées dans l'attribut CSS `backgroundImage`.
+
+### DEC-020 : Migration de la persistance vers Supabase
+* **Date** : 2026-08-08
+* **Décideur** : NOVA-ARCH / NOVA-LEAD
+* **Statut** : Validée
+* **Description** : Transition d'une logique 100 % hors-ligne (localStorage) vers une base de données relationnelle centralisée avec Supabase (tables `videos` et `categories`), tout en gardant une compatibilité locale transparente (mode dégradé) si les clés ne sont pas configurées.
+* **Justification** : Permet la centralisation et la sauvegarde permanente du catalogue de vidéos.
+
+### DEC-021 : Règle de nommage défensive (Bases de données partagées)
+* **Date** : 2026-08-08
+* **Décideur** : NOVA-ARCH / NOVA-LEAD
+* **Statut** : Validée
+* **Description** : Engagement de préfixer ou d'isoler (via schémas Postgres) les futures tables partagées pour éviter les collisions de noms sur les projets Supabase partagés.
+* **Justification** : Préserve l'intégrité des bases de données mutualisées.
+
+### DEC-022 : Bouton de vidage de l'historique "Continuer la lecture"
+* **Date** : 2026-08-08
+* **Décideur** : NOVA-UX / NOVA-LEAD
+* **Statut** : Validée
+* **Description** : Ajout d'un bouton discret "Vider" à côté de la ligne d'historique locale, nettoyant la clé `myflix_history` en local storage après confirmation utilisateur.
+* **Justification** : Donne le contrôle à l'utilisateur sur son historique de lecture.
+
+### DEC-023 : Injection sécurisée des secrets d'environnement au Build (Vercel)
+* **Date** : 2026-08-08
+* **Décideur** : NOVA-ARCH / NOVA-DEVOPS
+* **Statut** : Validée
+* **Description** : Création d'un script d'assemblage (`build.js`) s'exécutant sur Vercel lors de la compilation pour remplacer des placeholders dans le fichier `index.html` avec les clés Supabase stockées dans l'environnement de production de Vercel.
+* **Justification** : Permet le fonctionnement sécurisé d'une application statique sans versionner de clés sensibles dans Git.
+
+### DEC-024 : Adaptation de l'import JSON pour le modèle relationnel SQL
+* **Date** : 2026-08-08
+* **Décideur** : NOVA-ARCH / NOVA-BE
+* **Statut** : Validée
+* **Description** : Réécriture asynchrone d'importation de catalogue JSON. La fonction nettoie la base de données, ré-insère les catégories pour obtenir leurs clés étrangères uniques (IDs), puis insère en masse les vidéos correspondantes.
+* **Justification** : Maintient l'intégrité des contraintes de clés étrangères (FK) de PostgreSQL.
+
+### DEC-025 : Alignement et stabilisation de la cible de production Vercel
+* **Date** : 2026-08-08
+* **Décideur** : NOVA-LEAD
+* **Statut** : Validée
+* **Description** : Choix de stabiliser le projet sur la cible de déploiement active `myflix-pink` du groupe `novaskilltechs-projects`.
+* **Justification** : Consolidation du cycle de livraison continue.
+
+### DEC-026 : Intégration d'une Miniature Open Graph dédiée
+* **Date** : 2026-08-10
+* **Décideur** : NOVA-UX / NOVA-LEAD
+* **Statut** : Validée
+* **Description** : Création et intégration de l'image `og_card.jpg` pour les métadonnées de partage social Open Graph et Twitter Cards.
+* **Justification** : Remplace le logo générique par un visuel premium décrivant la fonction familiale et anti-publicitaire de MyFlix.
+
 
