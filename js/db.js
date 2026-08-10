@@ -1,37 +1,16 @@
 import { showToast } from './utils.js';
 
-export const DEFAULT_VIDEOS = [
-    {
-        id: "demo-1",
-        title: "Big Buck Bunny",
-        description: "Un grand lapin drôle et amical dont la journée est gâchée par de vilaines créatures de la forêt. Il décide de prendre les choses en main et d'élaborer un plan hilarant pour se venger !",
-        category: "Films & Court-métrages",
-        videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-        thumbnailUrl: "https://upload.wikimedia.org/wikipedia/commons/c/c5/Big_Buck_Bunny_Screen_Shot.jpg",
-        rating: 5,
-        addedAt: new Date().toISOString()
-    },
-    {
-        id: "demo-2",
-        title: "Sintel Trailer",
-        description: "Le magnifique dessin animé de la fondation Blender racontant l'amitié touchante entre une jeune fille solitaire, Sintel, et un bébé dragon qu'elle nomme Scales.",
-        category: "Dessins Animés",
-        videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
-        thumbnailUrl: "https://upload.wikimedia.org/wikipedia/commons/e/ed/Sintel_poster.jpg",
-        rating: 4,
-        addedAt: new Date().toISOString()
-    },
-    {
-        id: "demo-3",
-        title: "Tears of Steel",
-        description: "Un court-métrage de science-fiction situé dans un futur alternatif à Amsterdam, combinant acteurs réels et effets spéciaux 3D fantastiques.",
-        category: "Tutoriels & Démo",
-        videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
-        thumbnailUrl: "https://upload.wikimedia.org/wikipedia/commons/6/6f/Tears_of_Steel_poster.jpg",
-        rating: 5,
-        addedAt: new Date().toISOString()
+export let DEFAULT_VIDEOS = [];
+
+export async function loadDefaultVideos() {
+    try {
+        const response = await fetch('./movies.json');
+        DEFAULT_VIDEOS = await response.json();
+    } catch (e) {
+        console.error("Impossible de charger movies.json, repli sur catalogue vide.", e);
+        DEFAULT_VIDEOS = [];
     }
-];
+}
 
 export const state = {
     supabase: null,
@@ -41,6 +20,7 @@ export const state = {
 };
 
 export async function initDatabase(renderAppCallback) {
+    await loadDefaultVideos();
     const targetUrl = (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '') || window.SUPABASE_URL;
     const targetKey = (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '') || window.SUPABASE_ANON_KEY;
 
